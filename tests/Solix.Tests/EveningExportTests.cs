@@ -32,6 +32,15 @@ public sealed class EveningExportTests
     }
 
     [TestMethod]
+    [DataRow(21, 0, 50, 1000.0, 400, DisplayName = "spare after the busiest evening, over the window")]
+    [DataRow(23, 0, 30, 200.0, 1600, DisplayName = "need shrinks near the cheap rate, so the rest goes")]
+    [DataRow(21, 0, 30, 1200.0, 0, DisplayName = "busiest evening needs it all")]
+    public void Plans_for_the_busiest_evening_when_known(int hour, int minute, int soc, double neededWh, int expected)
+    {
+        Assert.AreEqual(expected, EveningExport.ExtraW(Options(), new TimeOnly(hour, minute), soc, houseLoadW: 3000, neededWh));
+    }
+
+    [TestMethod]
     public void Off_by_default()
     {
         Assert.IsFalse(new ControllerOptions().EveningExport.Enabled);

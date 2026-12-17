@@ -72,7 +72,7 @@ public static class ControlLaw
             return new Decision(0, CarUnconfirmed);
 
         // Spare charge before the cheap window goes out to the grid: aim the meter at an export instead of a small import.
-        var exportW = EveningExport.ExtraW(options, TimeOnly.FromDateTime(now.LocalDateTime), battery.SocPercent, balance);
+        var exportW = EveningExport.ExtraW(options, TimeOnly.FromDateTime(now.LocalDateTime), battery.SocPercent, balance, spare?.NeededWh);
         if (exportW > 0)
         {
             var decision = Discharge(options, battery, current, balance, -exportW);

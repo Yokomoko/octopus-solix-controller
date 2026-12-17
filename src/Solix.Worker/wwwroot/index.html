@@ -251,7 +251,7 @@ canvas { width: 100%; height: 100%; display: block; }
             <div class="slider-row"><span>Smallest export worth doing</span><b id="eveningMinVal">100 W</b></div>
             <input type="range" id="eveningMin" min="0" max="400" step="25" value="100" aria-label="Smallest export worth doing, in watts">
           </div>
-          <span class="hint" id="eveningHint">Sends out what's above the stop level, less what the house is using, spread so the battery gets there as the cheap rate starts.</span>
+          <span class="hint" id="eveningHint">Sends out what's above the stop level, less the most the house has needed from now on any recent evening, spread so the battery gets there as the cheap rate starts.</span>
         </div>
         <details class="advanced">
           <summary>Advanced</summary>
@@ -425,7 +425,7 @@ function renderDraft() {
   $('eveningFloorVal').textContent = draft.eveningExportFloorPercent + '%';
   $('eveningMin').value = draft.eveningExportMinW;
   $('eveningMinVal').textContent = draft.eveningExportMinW + ' W';
-  $('eveningHint').textContent = `Sends out what's above ${draft.eveningExportFloorPercent}%, less what the house is using, spread so the battery gets there at ${cheapStart}.` +
+  $('eveningHint').textContent = `Sends out what's above ${draft.eveningExportFloorPercent}%, less the most the house has needed from now on any recent evening, spread so the battery gets there at ${cheapStart}.` +
     (exportP > 0 ? ` Export pays ${exportP.toFixed(2)}p a kWh.` : ' You have no export tariff, so this earns nothing.');
   for (const [key, id, unit] of ADVANCED) {
     $(id).value = draft[key];

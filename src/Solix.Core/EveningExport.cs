@@ -3,10 +3,12 @@ namespace Solix.Core;
 public static class EveningExport
 {
     /// <summary>
-    /// Watts to export on top of covering the house, or 0. Energy above the floor, less what the house needs
-    /// until the cheap-rate window at its current load, spread evenly over the time left.
+    /// Watts to export on top of covering the house, or 0. Energy above the floor, less what the house still needs
+    /// until the cheap-rate window, spread evenly over the time left. The need is the busiest recent evening from now
+    /// when it's known, which shrinks to nothing by the window so the battery ends near the floor; otherwise the
+    /// current load for the rest of the window.
     /// </summary>
-    public static int ExtraW(ControllerOptions options, TimeOnly now, int socPercent, int houseLoadW)
+    public static int ExtraW(ControllerOptions options, TimeOnly now, int socPercent, int houseLoadW, double? neededWh = null)
     {
         var export = options.EveningExport;
         var end = options.CheapRate.Start;
@@ -16,7 +18,8 @@ public static class EveningExport
         var hoursLeft = (end - now).TotalHours;
         if (hoursLeft <= 0) return 0;
 
-        var spareWh = (socPercent - export.FloorPercent) / 100.0 * options.BatteryCapacityWh - Math.Max(0, houseLoadW) * hoursLeft;
+        var need = neededWh ?? Math.Max(0, houseLoadW) * hoursLeft;
+        var spareWh = (socPercent - export.FloorPercent) / 100.0 * options.BatteryCapacityWh - need;
         if (spareWh <= 0) return 0;
 
         var watts = (int)Math.Round(spareWh / hoursLeft);
