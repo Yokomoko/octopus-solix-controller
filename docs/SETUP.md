@@ -74,9 +74,10 @@ Everything lives in `src/Solix.Worker/appsettings.json` under `Controller`. The 
 | `EvSlot:CarChargingW` | 6000 | Demand that counts as the car charging. Set it above a busy kitchen (oven and hobs can reach 5 kW), below what your car draws |
 | `EvSlot:CarStillChargingW` | 1500 | Lower bar once the car has been seen in a slot, so tapering near full still counts |
 | `EvSlot:HoldUnconfirmedCar` | true | Holds the battery at 0 W while the car charges outside a slot Octopus has confirmed, instead of draining it into the car |
-| `EveningExport:Enabled` | false | Exports what's left in the battery before the cheap-rate window. Only turn it on with an export tariff that pays more than your overnight rate |
+| `EveningExport:Enabled` | false | Exports what's left in the battery before the cheap-rate window. Only turn it on with an export tariff that pays more than your overnight rate. It can also be switched on, with its start time, stop level and smallest export, from the dashboard |
 | `EveningExport:Start` | 21:00 | When exporting can start. It spreads the spare out so the battery reaches the floor just as the cheap rate starts |
 | `EveningExport:FloorPercent` | 10 | Exporting stops here, leaving the rest (down to `SocFloorPercent`) for the house |
+| `EveningExport:MinExportW` | 100 | Smaller exports than this aren't worth the cycling |
 
 The mode and caps can also be changed from the dashboard, and those changes take priority over the file.
 

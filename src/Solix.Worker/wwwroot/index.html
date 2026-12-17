@@ -234,6 +234,25 @@ canvas { width: 100%; height: 100%; display: block; }
             <input type="range" id="solarStart" min="0" max="300" step="10" value="50" aria-label="Export level that starts solar charging, in watts">
           </div>
         </div>
+        <label class="toggle" for="evening">
+          <span>Export spare before the cheap rate</span>
+          <input type="checkbox" id="evening" role="switch">
+        </label>
+        <div class="nested" id="eveningBox">
+          <div class="slider green">
+            <div class="slider-row"><span>Start from</span><b id="eveningStartVal">21:00</b></div>
+            <input type="range" id="eveningStart" min="960" max="1380" step="30" value="1260" aria-label="Time exporting can start">
+          </div>
+          <div class="slider green">
+            <div class="slider-row"><span>Stop at</span><b id="eveningFloorVal">10%</b></div>
+            <input type="range" id="eveningFloor" min="5" max="50" step="5" value="10" aria-label="Battery level exporting stops at, in percent">
+          </div>
+          <div class="slider green">
+            <div class="slider-row"><span>Smallest export worth doing</span><b id="eveningMinVal">100 W</b></div>
+            <input type="range" id="eveningMin" min="0" max="400" step="25" value="100" aria-label="Smallest export worth doing, in watts">
+          </div>
+          <span class="hint" id="eveningHint">Sends out what's above the stop level, less what the house is using, spread so the battery gets there as the cheap rate starts.</span>
+        </div>
         <details class="advanced">
           <summary>Advanced</summary>
           <div class="nested">
@@ -337,8 +356,13 @@ canvas { width: 100%; height: 100%; display: block; }
 
 <script>
 const $ = id => document.getElementById(id);
-const KEYS = ['mode', 'maxW', 'solarCharge', 'startExportW', 'maxChargeW', 'importBufferW', 'plentyExportW', 'solarExportW', 'spareMarginWh'];
-let server = { mode: 'Observe', maxW: 300, solarCharge: true, startExportW: 50, maxChargeW: 800, importBufferW: 15, plentyExportW: 5, solarExportW: 5, spareMarginWh: 200 };
+const KEYS = ['mode', 'maxW', 'solarCharge', 'startExportW', 'maxChargeW', 'importBufferW', 'plentyExportW', 'solarExportW', 'spareMarginWh',
+  'eveningExport', 'eveningExportStart', 'eveningExportFloorPercent', 'eveningExportMinW'];
+let server = { mode: 'Observe', maxW: 300, solarCharge: true, startExportW: 50, maxChargeW: 800, importBufferW: 15, plentyExportW: 5, solarExportW: 5, spareMarginWh: 200,
+  eveningExport: false, eveningExportStart: '21:00', eveningExportFloorPercent: 10, eveningExportMinW: 100 };
+let cheapStart = '23:30', exportP = 0;
+const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const fromMin = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 // Advanced sliders: setting, slider id, unit.
 const ADVANCED = [['importBufferW', 'importBuf', 'W'], ['plentyExportW', 'plentyExport', 'W'], ['solarExportW', 'solarExport', 'W'], ['spareMarginWh', 'spareMargin', 'Wh']];
 let draft = { ...server };
@@ -393,6 +417,16 @@ function renderDraft() {
   $('solarBox').hidden = !draft.solarCharge;
   $('solarStart').value = draft.startExportW;
   $('solarStartVal').textContent = draft.startExportW + ' W';
+  $('evening').checked = draft.eveningExport;
+  $('eveningBox').hidden = !draft.eveningExport;
+  $('eveningStart').value = toMin(draft.eveningExportStart);
+  $('eveningStartVal').textContent = draft.eveningExportStart;
+  $('eveningFloor').value = draft.eveningExportFloorPercent;
+  $('eveningFloorVal').textContent = draft.eveningExportFloorPercent + '%';
+  $('eveningMin').value = draft.eveningExportMinW;
+  $('eveningMinVal').textContent = draft.eveningExportMinW + ' W';
+  $('eveningHint').textContent = `Sends out what's above ${draft.eveningExportFloorPercent}%, less what the house is using, spread so the battery gets there at ${cheapStart}.` +
+    (exportP > 0 ? ` Export pays ${exportP.toFixed(2)}p a kWh.` : ' You have no export tariff, so this earns nothing.');
   for (const [key, id, unit] of ADVANCED) {
     $(id).value = draft[key];
     $(id + 'Val').textContent = `${draft[key]} ${unit}`;
@@ -412,6 +446,10 @@ $('cap').oninput = e => { draft.maxW = +e.target.value; renderDraft(); };
 $('chargeCap').oninput = e => { draft.maxChargeW = +e.target.value; renderDraft(); };
 $('solar').onchange = e => { draft.solarCharge = e.target.checked; renderDraft(); };
 $('solarStart').oninput = e => { draft.startExportW = +e.target.value; renderDraft(); };
+$('evening').onchange = e => { draft.eveningExport = e.target.checked; renderDraft(); };
+$('eveningStart').oninput = e => { draft.eveningExportStart = fromMin(+e.target.value); renderDraft(); };
+$('eveningFloor').oninput = e => { draft.eveningExportFloorPercent = +e.target.value; renderDraft(); };
+$('eveningMin').oninput = e => { draft.eveningExportMinW = +e.target.value; renderDraft(); };
 for (const [key, id] of ADVANCED) $(id).oninput = e => { draft[key] = +e.target.value; renderDraft(); };
 $('apply').onclick = async () => {
   $('apply').disabled = true;
@@ -452,6 +490,8 @@ async function refreshStatus() {
     const s = await (await fetch('/api/status')).json();
     const wasSynced = same(draft, server);
     server = pick(s);
+    cheapStart = s.cheapRateStart || cheapStart;
+    exportP = s.usage?.rates?.exportP ?? exportP;
     if (wasSynced) draft = { ...server };
     renderDraft();
 
@@ -736,6 +776,7 @@ function renderUsage(u) {
   const r = u.rates;
   if (r) {
     $('tariff').textContent = `${r.name} · ${r.peakP.toFixed(2)}p peak · ${r.offPeakP.toFixed(2)}p off-peak` +
+      (r.exportP > 0 ? ` · ${r.exportP.toFixed(2)}p export` : '') +
       (u.asOf ? ` · updated ${hm(u.asOf)}` : '');
   }
   $('usageError').hidden = !u.error;

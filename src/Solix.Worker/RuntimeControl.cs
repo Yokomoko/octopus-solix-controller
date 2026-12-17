@@ -24,7 +24,8 @@ public sealed record EventStatus(IReadOnlyList<Octopus.OctopusEvent> Upcoming, D
 /// <summary>Settings changed from the dashboard. The advanced ones fall back to config when not set.</summary>
 public sealed record RuntimeSettings(
     ControlMode Mode, int MaxW, bool SolarCharge, int StartExportW, int MaxChargeW,
-    int? ImportBufferW = null, int? PlentyExportW = null, int? SolarExportW = null, int? SpareMarginWh = null);
+    int? ImportBufferW = null, int? PlentyExportW = null, int? SolarExportW = null, int? SpareMarginWh = null,
+    bool? EveningExport = null, string? EveningExportStart = null, int? EveningExportFloorPercent = null, int? EveningExportMinW = null);
 
 /// <summary>
 /// Dashboard settings plus the latest cycle for display. Settings are saved to the data folder so a
@@ -134,6 +135,14 @@ public sealed class RuntimeControl
             MinChargeW = solar.MinChargeW,
             SocCeilingPercent = solar.SocCeilingPercent,
         };
+        var evening = configured.EveningExport;
+        copy.EveningExport = new EveningExportOptions
+        {
+            Enabled = s.EveningExport ?? evening.Enabled,
+            Start = TimeOnly.TryParse(s.EveningExportStart, out var start) ? start : evening.Start,
+            FloorPercent = s.EveningExportFloorPercent ?? evening.FloorPercent,
+            MinExportW = s.EveningExportMinW ?? evening.MinExportW,
+        };
         return copy;
     }
 
@@ -183,5 +192,8 @@ public sealed class RuntimeControl
             PlentyExportW = s.PlentyExportW is { } p ? Math.Clamp(p, 0, 100) : null,
             SolarExportW = s.SolarExportW is { } x ? Math.Clamp(x, 0, 100) : null,
             SpareMarginWh = s.SpareMarginWh is { } m ? Math.Clamp(m, 0, 2000) : null,
+            EveningExportStart = TimeOnly.TryParse(s.EveningExportStart, out var t) ? t.ToString("HH:mm") : null,
+            EveningExportFloorPercent = s.EveningExportFloorPercent is { } f ? Math.Clamp(f, 5, 90) : null,
+            EveningExportMinW = s.EveningExportMinW is { } w ? Math.Clamp(w, 0, 800) : null,
         };
 }
